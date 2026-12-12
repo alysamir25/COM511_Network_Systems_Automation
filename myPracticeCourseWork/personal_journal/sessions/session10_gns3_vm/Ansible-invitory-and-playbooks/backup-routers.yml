@@ -1,0 +1,19 @@
+---
+# Export a copy of each router's running configuration to the controller.
+# Files are written under ./backups and named by router and timestamp.
+# This does not replace saving configuration to router startup-config.
+- name: Back up running configurations from all Cisco routers
+  hosts: routers
+  gather_facts: false
+
+  tasks:
+    - name: Back up the current running configuration
+      cisco.ios.ios_config:
+        backup: true
+        backup_options:
+          dir_path: "{{ playbook_dir }}/backups"
+      register: backup_result
+
+    - name: Display the backup file location
+      ansible.builtin.debug:
+        msg: "Backup created for {{ inventory_hostname }}: {{ backup_result.backup_path }}"

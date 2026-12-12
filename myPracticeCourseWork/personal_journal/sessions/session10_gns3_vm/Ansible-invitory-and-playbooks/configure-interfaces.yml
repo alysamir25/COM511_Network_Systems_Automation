@@ -1,0 +1,66 @@
+---
+# Configure branch-router interfaces on R2 and R3 in one playbook run.
+# Fa0/0 is the management/transit link to Switch1.
+# Fa0/1 is the branch LAN link to Switch2 or Switch3.
+- name: Configure interfaces on branch routers
+  hosts: branches
+  gather_facts: false
+
+  vars:
+    # Host-specific values allow one playbook to configure both branches.
+    branch_interfaces:
+      R2:
+        - interface: FastEthernet0/0
+          description: MANAGEMENT_TO_SWITCH1
+          ip_address: 192.168.121.4
+        - interface: FastEthernet0/1
+          description: LAN_TO_SWITCH2
+          ip_address: 192.168.20.1
+
+      R3:
+        - interface: FastEthernet0/0
+          description: MANAGEMENT_TO_SWITCH1
+          ip_address: 192.168.121.5
+        - interface: FastEthernet0/1
+          description: LAN_TO_SWITCH3
+          ip_address: 192.168.30.1
+
+  tasks:
+    # Back up each router before changing either interface.
+    - name: Back up router configuration before interface changes
+      cisco.ios.ios_config:
+        backup: true
+        backup_options:
+          dir_path: "{{ playbook_dir }}/backups"
+      register: prechange_backup
+
+    - name: Display pre-change backup location
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }} backup: {{ prechange_backup.backup_path }}"
+
+    # Apply the interface description, IPv4 address and enabled state.
+    - name: Configure router interfaces
+      cisco.ios.ios_config:
+        parents: "interface {{ item.interface }}"
+        lines:
+          - "description {{ item.description }}"
+          - "ip address {{ item.ip_address }} 255.255.255.0"
+          - no shutdown
+      loop: "{{ branch_interfaces[inventory_hostname] }}"
+      loop_control:
+        label: "{{ item.interface }}"
+
+    # Persist the configuration so it survives a router restart.
+    - name: Save configuration to startup-config
+      cisco.ios.ios_config:
+        save_when: modified
+
+    - name: Verify interface configuration
+      cisco.ios.ios_command:
+        commands:
+          - show ip interface brief
+      register: interface_results
+
+    - name: Display interface verification
+      ansible.builtin.debug:
+        var: interface_results.stdout_lines

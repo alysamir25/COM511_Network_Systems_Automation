@@ -1,0 +1,60 @@
+---
+# Configure a separate DHCP pool on each branch router.
+# DHCP serves clients connected to Switch2 (R2) and Switch3 (R3).
+- name: Configure DHCP on branch routers
+  hosts: branches
+  gather_facts: false
+
+  vars:
+    branch_dhcp:
+      R2:
+        pool_name: R2-LAN
+        network: 192.168.20.0
+        gateway: 192.168.20.1
+        excluded_start: 192.168.20.1
+        excluded_end: 192.168.20.20
+
+      R3:
+        pool_name: R3-LAN
+        network: 192.168.30.0
+        gateway: 192.168.30.1
+        excluded_start: 192.168.30.1
+        excluded_end: 192.168.30.20
+
+  tasks:
+    - name: Back up router configuration before DHCP changes
+      cisco.ios.ios_config:
+        backup: true
+        backup_options:
+          dir_path: "{{ playbook_dir }}/backups"
+
+    # Reserve the gateway and the first part of each branch subnet for
+    # infrastructure or devices that may later receive static addresses.
+    - name: Exclude reserved DHCP addresses
+      cisco.ios.ios_config:
+        lines:
+          - "ip dhcp excluded-address {{ branch_dhcp[inventory_hostname].excluded_start }} {{ branch_dhcp[inventory_hostname].excluded_end }}"
+
+    # Create or update the router-specific DHCP pool.
+    - name: Configure DHCP pool
+      cisco.ios.ios_config:
+        parents: "ip dhcp pool {{ branch_dhcp[inventory_hostname].pool_name }}"
+        lines:
+          - "network {{ branch_dhcp[inventory_hostname].network }} 255.255.255.0"
+          - "default-router {{ branch_dhcp[inventory_hostname].gateway }}"
+          - dns-server 8.8.8.8
+
+    - name: Save configuration to startup-config
+      cisco.ios.ios_config:
+        save_when: modified
+
+    - name: Verify DHCP pool and interfaces
+      cisco.ios.ios_command:
+        commands:
+          - show ip dhcp pool
+          - show ip interface brief
+      register: dhcp_results
+
+    - name: Display DHCP and interface results
+      ansible.builtin.debug:
+        var: dhcp_results.stdout_lines

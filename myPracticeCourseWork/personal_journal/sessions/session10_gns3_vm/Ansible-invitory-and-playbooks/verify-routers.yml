@@ -1,0 +1,23 @@
+---
+# Read-only verification playbook for R1, R2 and R3.
+# This playbook does not change or save router configuration.
+- name: Verify connectivity and basic state of all Cisco routers
+  hosts: routers
+  gather_facts: false
+
+  tasks:
+    - name: Retrieve hostname, interfaces and routing table
+      cisco.ios.ios_command:
+        commands:
+          - show running-config | include ^hostname
+          - show ip interface brief
+          - show ip route
+      register: router_information
+
+    - name: Display information for each router
+      ansible.builtin.debug:
+        msg:
+          - "Router: {{ inventory_hostname }}"
+          - "Hostname: {{ router_information.stdout_lines[0] }}"
+          - "Interfaces: {{ router_information.stdout_lines[1] }}"
+          - "Routing table: {{ router_information.stdout_lines[2] }}"

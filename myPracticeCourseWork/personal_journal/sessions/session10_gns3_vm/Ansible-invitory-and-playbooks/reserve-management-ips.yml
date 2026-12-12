@@ -1,0 +1,38 @@
+---
+# Reserve central-LAN addresses on R1 so DHCP cannot allocate them
+# to a different device. This consolidates the exclusions used in the lab.
+- name: Reserve management and infrastructure addresses on R1
+  hosts: core
+  gather_facts: false
+
+  tasks:
+    - name: Back up R1 before changing DHCP exclusions
+      cisco.ios.ios_config:
+        backup: true
+        backup_options:
+          dir_path: "{{ playbook_dir }}/backups"
+
+    - name: Configure DHCP exclusions
+      cisco.ios.ios_config:
+        lines:
+          # R1 LAN gateway.
+          - ip dhcp excluded-address 192.168.121.1
+          # R2 and R3 management addresses.
+          - ip dhcp excluded-address 192.168.121.4 192.168.121.5
+          # Ubuntu Docker guest and Ansible controller.
+          - ip dhcp excluded-address 192.168.121.10
+          - ip dhcp excluded-address 192.168.121.11
+
+    - name: Verify DHCP exclusions
+      cisco.ios.ios_command:
+        commands:
+          - show running-config | include ^ip dhcp excluded-address
+      register: dhcp_exclusions
+
+    - name: Display DHCP exclusions
+      ansible.builtin.debug:
+        var: dhcp_exclusions.stdout_lines
+
+    - name: Save the configuration to startup-config
+      cisco.ios.ios_config:
+        save_when: modified

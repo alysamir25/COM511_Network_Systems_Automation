@@ -1,0 +1,12 @@
+---
+# Save the current running configuration of every router to startup-config
+# when the two configurations differ. This is a save operation, not a backup
+# file export to the Ansible controller.
+- name: Save configurations on all Cisco routers
+  hosts: routers
+  gather_facts: false
+
+  tasks:
+    - name: Save running configuration if different from startup-config
+      cisco.ios.ios_config:
+        save_when: modified

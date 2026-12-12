@@ -1,0 +1,56 @@
+---
+# Configure static routes on all three routers.
+# R1 knows the two branch LANs; R2 and R3 use R1 as their default gateway.
+# R1's existing internet default route via 192.168.122.1 is preserved.
+- name: Configure static routing on all Cisco routers
+  hosts: routers
+  gather_facts: false
+
+  vars:
+    router_routes:
+      R1:
+        - destination: 192.168.20.0
+          mask: 255.255.255.0
+          next_hop: 192.168.121.4
+        - destination: 192.168.30.0
+          mask: 255.255.255.0
+          next_hop: 192.168.121.5
+
+      R2:
+        - destination: 0.0.0.0
+          mask: 0.0.0.0
+          next_hop: 192.168.121.1
+
+      R3:
+        - destination: 0.0.0.0
+          mask: 0.0.0.0
+          next_hop: 192.168.121.1
+
+  tasks:
+    - name: Back up configuration before routing changes
+      cisco.ios.ios_config:
+        backup: true
+        backup_options:
+          dir_path: "{{ playbook_dir }}/backups"
+
+    - name: Configure static routes
+      cisco.ios.ios_config:
+        lines:
+          - "ip route {{ item.destination }} {{ item.mask }} {{ item.next_hop }}"
+      loop: "{{ router_routes[inventory_hostname] }}"
+      loop_control:
+        label: "{{ item.destination }} via {{ item.next_hop }}"
+
+    - name: Save configuration to startup-config
+      cisco.ios.ios_config:
+        save_when: modified
+
+    - name: Retrieve routing table
+      cisco.ios.ios_command:
+        commands:
+          - show ip route
+      register: routing_results
+
+    - name: Display routing verification
+      ansible.builtin.debug:
+        var: routing_results.stdout_lines

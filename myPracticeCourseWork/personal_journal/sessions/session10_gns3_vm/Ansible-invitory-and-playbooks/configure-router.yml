@@ -1,0 +1,37 @@
+---
+# R1 hostname exercise.
+# This playbook is restricted to the [core] group so it cannot
+# accidentally rename R2 or R3 when using the three-router inventory.
+- name: Set and verify the R1 hostname
+  hosts: core
+  gather_facts: false
+
+  tasks:
+    # Take a pre-change copy of the running configuration on the controller.
+    - name: Back up R1 before changing its hostname
+      cisco.ios.ios_config:
+        backup: true
+        backup_options:
+          dir_path: "{{ playbook_dir }}/backups"
+
+    # The hostname is the only configuration change in this exercise.
+    - name: Configure the R1 hostname
+      cisco.ios.ios_config:
+        lines:
+          - hostname R1-ANSIBLE
+
+    # Verify the intended change before saving it to NVRAM.
+    - name: Verify the running hostname
+      cisco.ios.ios_command:
+        commands:
+          - show running-config | include ^hostname
+      register: hostname_result
+
+    - name: Display the hostname result
+      ansible.builtin.debug:
+        var: hostname_result.stdout_lines
+
+    # Save only when running-config differs from startup-config.
+    - name: Save the configuration to startup-config
+      cisco.ios.ios_config:
+        save_when: modified

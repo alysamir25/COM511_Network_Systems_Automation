@@ -1,0 +1,37 @@
+---
+# Extend R1's existing NAT/PAT ACL to include the R2 and R3 branch LANs.
+# R1 already has NAT inside on Fa0/0, NAT outside on Fa0/1, and an
+# overload rule using ACL 1. This playbook adds only the two branch networks.
+- name: Configure NAT permissions for branch networks on R1
+  hosts: core
+  gather_facts: false
+
+  tasks:
+    - name: Back up R1 configuration before NAT changes
+      cisco.ios.ios_config:
+        backup: true
+        backup_options:
+          dir_path: "{{ playbook_dir }}/backups"
+
+    - name: Add R2 and R3 branch networks to NAT ACL 1
+      cisco.ios.ios_config:
+        lines:
+          - access-list 1 permit 192.168.20.0 0.0.0.255
+          - access-list 1 permit 192.168.30.0 0.0.0.255
+
+    - name: Save R1 configuration to startup-config
+      cisco.ios.ios_config:
+        save_when: modified
+
+    - name: Verify NAT ACL, NAT status and branch routes
+      cisco.ios.ios_command:
+        commands:
+          - show access-lists 1
+          - show ip nat statistics
+          - show ip route 192.168.20.0
+          - show ip route 192.168.30.0
+      register: nat_results
+
+    - name: Display NAT and routing verification
+      ansible.builtin.debug:
+        var: nat_results.stdout_lines

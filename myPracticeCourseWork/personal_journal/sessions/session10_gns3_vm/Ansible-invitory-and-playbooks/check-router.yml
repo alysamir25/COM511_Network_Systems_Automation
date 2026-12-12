@@ -1,0 +1,18 @@
+---
+# Historical first exercise: read-only check of the core router (R1).
+# Use verify-routers.yml when you want to check all three routers.
+- name: Verify SSH and read-only Cisco IOS access to R1
+  hosts: core
+  gather_facts: false
+
+  tasks:
+    - name: Retrieve router version and interface status
+      cisco.ios.ios_command:
+        commands:
+          - show version
+          - show ip interface brief
+      register: router_output
+
+    - name: Display router information
+      ansible.builtin.debug:
+        var: router_output.stdout_lines

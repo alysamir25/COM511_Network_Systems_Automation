@@ -1,0 +1,87 @@
+# -*- mode: ruby -*-
+# vi: set ft=ruby :
+
+Vagrant.configure("2") do |config|
+  # Rocky Linux 9 base image
+  config.vm.box = "boxomatic/rocky-9"
+  config.vm.box_version = "20260917.0.1"
+
+  # General Vagrant settings
+  config.vm.boot_timeout = 600
+  config.vm.graceful_halt_timeout = 120
+  config.ssh.connect_timeout = 60
+  config.ssh.keep_alive = true
+  config.ssh.forward_agent = false
+
+  # The provisioning scripts are uploaded automatically by Vagrant,
+  # so a permanent /vagrant shared folder is not required.
+  config.vm.synced_folder ".", "/vagrant", disabled: true
+
+  ###########################################################################
+  # FreeIPA server
+  ###########################################################################
+
+  config.vm.define "ipa", primary: true do |ipa|
+    ipa.vm.hostname = "ipa.poc.test"
+
+    ipa.vm.network "private_network",
+      ip: "192.168.56.10",
+      auto_config: true
+
+    ipa.vm.provider "virtualbox" do |vb|
+      # Do not set vb.name. Vagrant will generate a unique VirtualBox name.
+      vb.memory = 4096
+      vb.cpus = 2
+      vb.gui = false
+
+      # Ensure the VM uses UTC and a suitable paravirtualisation provider.
+      vb.customize ["modifyvm", :id, "--rtcuseutc", "on"]
+      vb.customize ["modifyvm", :id, "--paravirtprovider", "kvm"]
+    end
+
+    ipa.vm.provision "shell",
+      name: "Install and configure FreeIPA server",
+      path: "scripts/server.sh",
+      privileged: true,
+      args: [
+        "poc.test",
+        "POC.TEST",
+        "192.168.56.10",
+        "LabAdminPass123!",
+        "LabDirectoryPass123!"
+      ]
+  end
+
+  ###########################################################################
+  # FreeIPA client
+  ###########################################################################
+
+  config.vm.define "client" do |client|
+    client.vm.hostname = "client.poc.test"
+
+    client.vm.network "private_network",
+      ip: "192.168.56.11",
+      auto_config: true
+
+    client.vm.provider "virtualbox" do |vb|
+      # Do not set vb.name. Vagrant will generate a unique VirtualBox name.
+      vb.memory = 2048
+      vb.cpus = 1
+      vb.gui = false
+
+      vb.customize ["modifyvm", :id, "--rtcuseutc", "on"]
+      vb.customize ["modifyvm", :id, "--paravirtprovider", "kvm"]
+    end
+
+    client.vm.provision "shell",
+      name: "Enrol Rocky Linux client with FreeIPA",
+      path: "scripts/client.sh",
+      privileged: true,
+      args: [
+        "poc.test",
+        "POC.TEST",
+        "192.168.56.10",
+        "LabAdminPass123!"
+      ]
+  end
+end
