@@ -10,7 +10,7 @@
 | Student Number | 103121978 |
 | Student Email | 0elsha78@solent.ac.uk |
 | Github Account Username | alysamir25 |
-| Github Submission Repository URL | |
+| Github Submission Repository URL | https://github.com/alysamir25/COM511_Network_Systems_Automation/tree/main |
 
 ## Introduction
 
